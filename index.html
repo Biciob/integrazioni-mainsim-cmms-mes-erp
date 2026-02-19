@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Integrazione tra mainsim CMMS, MES e ERP</title>
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --green-brand:  #a9cf53;
+    --green-light:  #f1f8e4;
+    --green-mid:    #d4e9a0;
+    --green-dark:   #6e8a30;
+    --dark:         #3f4141;
+    --dark-mid:     #5a5c5c;
+    --violet:       #6958dd;
+    --violet-light: #eeecfb;
+    --blue:         #3a86ff;
+    --blue-light:   #e8f1ff;
+    --red:          #fd667c;
+    --yellow:       #ffbe0b;
+    --yellow-light: #fff8e1;
+    --cyan:         #3a86ff;
+    --cyan-light:   #e8f1ff;
+    --bg:           #f7f7f7;
+    --white:        #ffffff;
+    --border:       #e2e2e2;
+    --border-mid:   #c8c8c8;
+    --text:         #3f4141;
+    --text-mid:     #5a5c5c;
+    --text-muted:   #9a9c9c;
+    --shadow-sm:    0 1px 4px rgba(63,65,65,.07);
+    --shadow-md:    0 4px 16px rgba(63,65,65,.10);
+    --shadow-lg:    0 12px 40px rgba(63,65,65,.13);
+    --mono:         'JetBrains Mono', monospace;
+    --sans:         'Source Sans 3', sans-serif;
+    --radius:       12px;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    padding: 40px 24px 80px;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: radial-gradient(circle, #CBD5E1 1px, transparent 1px);
+    background-size: 28px 28px;
+    pointer-events: none;
+    opacity: .4;
+    z-index: 0;
+  }
+
+  .wrap {
+    max-width: 1120px;
+    margin: 0 auto;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* HEADER */
+  header {
+    text-align: center;
+    margin-bottom: 40px;
+    animation: fadeUp .5s ease both;
+  }
+
+  .logo-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .logo-sep { width: 1px; height: 28px; background: var(--border-mid); }
+
+  .logo-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--green-light);
+    border: 1.5px solid var(--green-mid);
+    border-radius: 999px;
+    padding: 5px 14px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--green-dark);
+  }
+
+  h1 {
+    font-size: clamp(22px, 3.2vw, 40px);
+    font-weight: 900;
+    line-height: 1.15;
+    letter-spacing: -.02em;
+    color: var(--dark);
+    margin-bottom: 12px;
+  }
+
+  h1 em { font-style: normal; color: var(--green-brand); }
+
+  .subtitle {
+    font-size: 15px;
+    color: var(--text-mid);
+    max-width: 560px;
+    margin: 0 auto;
+    line-height: 1.7;
+    font-weight: 600;
+  }
+
+  /* LEGEND */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    margin-bottom: 36px;
+    animation: fadeUp .5s .08s ease both;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--white);
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 14px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-mid);
+    box-shadow: var(--shadow-sm);
+    transition: border-color .18s, background .18s, transform .15s;
+  }
+
+  .legend-clickable { cursor: pointer; }
+  .legend-clickable:hover {
+    border-color: var(--green-brand);
+    background: var(--green-light);
+    color: var(--green-dark);
+    transform: translateY(-1px);
+  }
+
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .leg-hint { font-weight: 600; color: var(--text-muted); font-size: 11px; }
+  .legend-tip { background: none; border: none; box-shadow: none; font-size: 12px; color: var(--text-muted); font-weight: 600; cursor: default; }
+
+  /* DIAGRAM */
+  .diagram {
+    display: grid;
+    grid-template-columns: 1fr 72px 1fr 72px 1fr;
+    align-items: start;
+    animation: fadeUp .5s .16s ease both;
+  }
+
+  .system-col { display: flex; flex-direction: column; }
+
+  .sys-card {
+    border-radius: var(--radius) var(--radius) 0 0;
+    padding: 18px 16px 14px;
+  }
+
+  .sys-card.cmms { background: var(--dark); }
+  .sys-card.mes  { background: var(--blue); }
+  .sys-card.erp  { background: var(--green-brand); }
+
+  .sys-icon {
+    width: 34px; height: 34px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 17px; margin-bottom: 8px;
+    background: rgba(255,255,255,.15);
+  }
+
+  .sys-name {
+    font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+    color: rgba(255,255,255,.75); margin-bottom: 3px;
+  }
+
+  .sys-title { font-size: 15px; font-weight: 800; color: #fff; margin-bottom: 4px; line-height: 1.2; }
+  .sys-desc  { font-size: 11px; color: rgba(255,255,255,.7); line-height: 1.5; font-weight: 600; }
+
+  .data-col {
+    background: var(--white);
+    border: 1.5px solid var(--border);
+    border-top: none;
+    border-radius: 0 0 var(--radius) var(--radius);
+    padding: 4px 6px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .section-label {
+    font-size: 9px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase;
+    color: var(--text-muted);
+    padding: 8px 8px 4px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 3px;
+  }
+
+  .data-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 8px 5px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background .15s, border-left-color .15s, transform .15s;
+    border: 1px solid transparent;
+    border-left: 3px solid transparent;
+  }
+
+  .data-item:hover {
+    background: var(--bg);
+    border-color: var(--border);
+    border-left-color: var(--green-brand);
+    transform: translateX(2px);
+  }
+
+  .data-item:hover .data-title { color: var(--green-dark); }
+  .data-item:hover .expand-hint { opacity: 1; transform: translateX(0); }
+
+  .data-item.active {
+    background: var(--green-light);
+    border-color: var(--green-mid);
+    border-left-color: var(--green-brand);
+  }
+
+  .data-item.active .data-title { color: var(--green-dark); }
+
+  .data-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .dot-navy   { background: var(--dark); }
+  .dot-violet { background: var(--violet); }
+  .dot-violet { background: var(--violet); }
+  .dot-blue   { background: var(--blue); }
+  .dot-orange { background: var(--green-brand); }
+  .dot-purple { background: var(--yellow); }
+  .dot-cyan   { background: var(--blue); }
+  .dot-red    { background: var(--red); }
+
+  .data-text { flex: 1; min-width: 0; }
+
+  .data-title {
+    font-size: 12px; font-weight: 700; color: var(--text);
+    line-height: 1.25; margin-bottom: 3px;
+    transition: color .15s;
+  }
+
+  .data-sub { display: flex; flex-wrap: wrap; gap: 3px; }
+
+  .tag-pill {
+    font-size: 9px; font-family: var(--mono); font-weight: 600;
+    color: var(--text-muted);
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 4px; padding: 1px 5px;
+    white-space: nowrap; line-height: 1.5;
+  }
+
+  .expand-hint {
+    font-size: 9px; font-weight: 800; letter-spacing: .06em;
+    color: var(--green-dark); opacity: 0;
+    transform: translateX(-4px);
+    transition: opacity .15s, transform .15s;
+    white-space: nowrap; flex-shrink: 0;
+    background: var(--green-light);
+    border: 1px solid var(--green-mid);
+    padding: 2px 7px; border-radius: 999px;
+    align-self: center;
+  }
+
+  /* ARROW COLUMNS */
+  .arrow-col {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding-top: 76px; gap: 10px;
+  }
+
+  .flow-group { display: flex; flex-direction: column; align-items: center; gap: 5px; margin-bottom: 6px; }
+
+  .flow-label {
+    font-size: 9px; font-weight: 700; color: var(--text-muted);
+    text-align: center; line-height: 1.3; max-width: 62px;
+  }
+
+  .arrow-pill { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+
+  .arrow-tag {
+    font-size: 9px; font-family: var(--mono); font-weight: 700;
+    padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+  }
+
+  .tag-navy   { background: #E8ECF5; color: var(--dark); border: 1px solid #C4CBDC; }
+  .tag-blue   { background: var(--blue-light); color: var(--blue); border: 1px solid #b0ccff; }
+  .tag-orange { background: var(--green-light); color: var(--green-dark); border: 1px solid var(--green-mid); }
+
+  .arrow-line {
+    width: 2px; height: 26px; border-radius: 99px; position: relative;
+  }
+
+  .arrow-line::after {
+    content: ''; position: absolute;
+    left: 50%; transform: translateX(-50%);
+    bottom: -6px; border: 5px solid transparent;
+  }
+
+  .arrow-line.down { background: var(--dark); }
+  .arrow-line.down::after { border-top-color: var(--dark); }
+  .arrow-line.up { background: var(--blue); }
+  .arrow-line.up::after { border-top-color: var(--blue); }
+  .arrow-line.bi { background: linear-gradient(to bottom, var(--green-brand), var(--dark)); }
+  .arrow-line.bi::after { border-top-color: var(--dark); }
+
+  /* FIELD LAYER */
+  .bottom-layer {
+    margin-top: 20px;
+    border-radius: var(--radius);
+    background: var(--white);
+    border: 1.5px solid var(--border);
+    padding: 18px 20px;
+    box-shadow: var(--shadow-sm);
+    animation: fadeUp .5s .26s ease both;
+  }
+
+  .layer-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+
+  .layer-badge {
+    font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
+    padding: 4px 12px; border-radius: 999px;
+    background: var(--yellow-light); color: var(--yellow);
+    border: 1.5px solid #ffe08a;
+  }
+
+  .layer-title { font-size: 13px; font-weight: 700; color: var(--text-mid); }
+
+  .field-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px;
+  }
+
+  .field-card {
+    background: var(--bg); border: 1.5px solid var(--border);
+    border-radius: 10px; padding: 11px 12px;
+    transition: border-color .18s, background .18s, transform .15s;
+  }
+
+  .field-card:hover { border-color: var(--green-brand); background: var(--green-light); transform: translateY(-2px); }
+  .field-icon { font-size: 17px; margin-bottom: 5px; }
+  .field-name { font-size: 12px; font-weight: 800; color: var(--text); margin-bottom: 3px; }
+  .field-desc { font-size: 10px; color: var(--text-muted); line-height: 1.5; font-weight: 600; }
+
+  /* CTA */
+  .cta-section {
+    margin-top: 24px;
+    border-radius: 16px;
+    background: var(--dark);
+    padding: 36px 40px;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 32px; position: relative; overflow: hidden;
+    animation: fadeUp .5s .34s ease both;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .cta-section::before {
+    content: ''; position: absolute; top: -80px; right: -80px;
+    width: 260px; height: 260px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(169,207,83,.18) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .cta-left { flex: 1; position: relative; z-index: 1; }
+
+  .cta-eyebrow {
+    font-size: 10px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase;
+    color: var(--green-brand); margin-bottom: 10px;
+  }
+
+  .cta-title {
+    font-size: clamp(18px, 2.2vw, 28px); font-weight: 900; color: #fff;
+    line-height: 1.2; margin-bottom: 10px; letter-spacing: -.02em;
+  }
+
+  .cta-desc { font-size: 13px; color: rgba(255,255,255,.65); line-height: 1.7; font-weight: 600; max-width: 460px; }
+
+  .cta-buttons { display: flex; flex-direction: column; gap: 10px; flex-shrink: 0; position: relative; z-index: 1; }
+
+  .cta-btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 13px 22px; border-radius: 10px;
+    font-family: var(--sans); font-size: 13px; font-weight: 800;
+    text-decoration: none;
+    transition: transform .15s, box-shadow .15s, background .15s, border-color .15s;
+    white-space: nowrap;
+  }
+
+  .cta-btn-primary { background: var(--green-brand); color: #fff; box-shadow: 0 4px 18px rgba(169,207,83,.4); }
+  .cta-btn-primary:hover { transform: translateY(-2px); background: #8aaa38; box-shadow: 0 8px 26px rgba(169,207,83,.5); }
+
+  .cta-btn-secondary { background: rgba(255,255,255,.1); color: #fff; border: 1.5px solid rgba(255,255,255,.2); }
+  .cta-btn-secondary:hover { transform: translateY(-2px); background: rgba(255,255,255,.18); border-color: rgba(255,255,255,.35); }
+
+  .btn-arrow { transition: transform .15s; }
+  .cta-btn:hover .btn-arrow { transform: translateX(3px); }
+
+  /* INFO PANEL */
+  .info-panel {
+    position: fixed; bottom: 24px; right: 24px; width: 310px;
+    background: var(--white); border: 1.5px solid var(--green-mid);
+    border-radius: 14px; padding: 18px 20px;
+    opacity: 0; transform: translateY(10px);
+    transition: opacity .22s, transform .22s;
+    pointer-events: none; z-index: 100;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .info-panel.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
+
+  .info-tag {
+    font-size: 9px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--green-brand); margin-bottom: 8px;
+    display: flex; align-items: center; gap: 6px;
+  }
+
+  .info-tag::before {
+    content: ''; display: block; width: 14px; height: 2px;
+    background: var(--green-brand); border-radius: 99px;
+  }
+
+  .info-title { font-size: 14px; font-weight: 800; color: var(--dark); margin-bottom: 8px; line-height: 1.3; }
+  .info-body  { font-size: 12px; color: var(--text-mid); line-height: 1.7; font-weight: 600; }
+
+  .info-close {
+    position: absolute; top: 12px; right: 14px;
+    background: var(--bg); border: 1px solid var(--border);
+    color: var(--text-muted); cursor: pointer;
+    font-size: 13px; line-height: 1; padding: 3px 7px; border-radius: 6px;
+    transition: background .15s, color .15s;
+  }
+
+  .info-close:hover { background: var(--green-light); color: var(--green-dark); }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @media (max-width: 760px) {
+    .diagram { grid-template-columns: 1fr; }
+    .arrow-col { flex-direction: row; padding-top: 0; padding: 8px 0; justify-content: center; }
+    .cta-section { flex-direction: column; padding: 24px 20px; }
+    .cta-buttons { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+    .info-panel { left: 16px; right: 16px; width: auto; bottom: 16px; }
+  }
+
+  /* DARK MODE */
+  body.dark {
+    --bg:          #0b0f1a;
+    --white:       #111827;
+    --border:      rgba(255,255,255,0.08);
+    --border-mid:  rgba(255,255,255,0.15);
+    --text:        #e2e8f0;
+    --text-mid:    #94a3b8;
+    --text-muted:  #64748b;
+    --shadow-sm:   0 1px 4px rgba(0,0,0,.3);
+    --shadow-md:   0 4px 16px rgba(0,0,0,.4);
+    --shadow-lg:   0 12px 40px rgba(0,0,0,.5);
+    --green-light: rgba(169,207,83,0.12);
+    --green-mid:   rgba(169,207,83,0.25);
+    --green-dark:  #a9cf53;
+    --blue-light:  rgba(58,134,255,0.12);
+    --yellow-light:rgba(255,190,11,0.12);
+    --violet-light:rgba(105,88,221,0.12);
+  }
+
+  body.dark::before {
+    background-image:
+      linear-gradient(rgba(169,207,83,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(169,207,83,0.04) 1px, transparent 1px);
+    background-size: 48px 48px;
+    opacity: 1;
+  }
+
+  body.dark .sys-card.cmms { background: linear-gradient(135deg, rgba(105,88,221,.25), rgba(105,88,221,.08)); border: 1px solid rgba(105,88,221,.4); }
+  body.dark .sys-card.mes  { background: linear-gradient(135deg, rgba(58,134,255,.25), rgba(58,134,255,.08)); border: 1px solid rgba(58,134,255,.4); }
+  body.dark .sys-card.erp  { background: linear-gradient(135deg, rgba(169,207,83,.22), rgba(169,207,83,.07)); border: 1px solid rgba(169,207,83,.4); }
+
+  body.dark .sys-card .sys-title,
+  body.dark .sys-card .sys-name,
+  body.dark .sys-card .sys-desc { color: rgba(255,255,255,.9); }
+  body.dark .sys-card .sys-name { color: rgba(255,255,255,.6); }
+  body.dark .sys-card .sys-desc { color: rgba(255,255,255,.55); }
+
+  body.dark .data-col {
+    background: #111827;
+    border-color: rgba(255,255,255,.07);
+  }
+
+  body.dark .section-label { color: #4a5568; border-bottom-color: rgba(255,255,255,.06); }
+
+  body.dark .data-item:hover {
+    background: rgba(255,255,255,.04);
+    border-color: rgba(255,255,255,.08);
+    border-left-color: var(--green-brand);
+  }
+
+  body.dark .data-item:hover .data-title { color: var(--green-brand); }
+
+  body.dark .data-item.active {
+    background: rgba(169,207,83,.08);
+    border-color: rgba(169,207,83,.2);
+    border-left-color: var(--green-brand);
+  }
+
+  body.dark .data-item.active .data-title { color: var(--green-brand); }
+
+  body.dark .tag-pill {
+    background: rgba(255,255,255,.05);
+    border-color: rgba(255,255,255,.08);
+    color: #64748b;
+  }
+
+  body.dark .legend-item {
+    background: #1a2236;
+    border-color: rgba(255,255,255,.08);
+    color: #94a3b8;
+  }
+
+  body.dark .legend-clickable:hover {
+    background: rgba(169,207,83,.08);
+    border-color: rgba(169,207,83,.35);
+    color: var(--green-brand);
+  }
+
+  body.dark .logo-badge {
+    background: rgba(169,207,83,.1);
+    border-color: rgba(169,207,83,.3);
+    color: var(--green-brand);
+  }
+
+  body.dark h1 { color: #e2e8f0; }
+
+  body.dark .arrow-tag.tag-dark {
+    background: rgba(255,255,255,.07);
+    color: #94a3b8;
+    border-color: rgba(255,255,255,.1);
+  }
+
+  body.dark .arrow-tag.tag-blue {
+    background: rgba(58,134,255,.12);
+    color: #3a86ff;
+    border-color: rgba(58,134,255,.25);
+  }
+
+  body.dark .arrow-tag.tag-orange {
+    background: rgba(169,207,83,.1);
+    color: var(--green-brand);
+    border-color: rgba(169,207,83,.25);
+  }
+
+  body.dark .flow-label { color: #4a5568; }
+
+  body.dark .bottom-layer {
+    background: #111827;
+    border-color: rgba(255,255,255,.07);
+  }
+
+  body.dark .layer-badge {
+    background: rgba(255,190,11,.1);
+    color: #ffbe0b;
+    border-color: rgba(255,190,11,.25);
+  }
+
+  body.dark .layer-title { color: #64748b; }
+
+  body.dark .field-card {
+    background: #1a2236;
+    border-color: rgba(255,255,255,.07);
+  }
+
+  body.dark .field-name { color: #e2e8f0; }
+  body.dark .field-desc { color: #64748b; }
+
+  body.dark .field-card:hover {
+    border-color: rgba(169,207,83,.4);
+    background: rgba(169,207,83,.06);
+  }
+
+  body.dark .cta-section {
+    background: linear-gradient(135deg, #1a2236 0%, #111827 100%);
+    border: 1px solid rgba(169,207,83,.2);
+  }
+
+  body.dark .cta-desc { color: rgba(255,255,255,.5); }
+
+  body.dark .info-panel {
+    background: #1a2236;
+    border-color: rgba(169,207,83,.3);
+  }
+
+  body.dark .info-title { color: #e2e8f0; }
+  body.dark .info-body  { color: #94a3b8; }
+
+  body.dark .info-close {
+    background: rgba(255,255,255,.05);
+    border-color: rgba(255,255,255,.1);
+    color: #64748b;
+  }
+
+  body.dark .info-close:hover {
+    background: rgba(169,207,83,.1);
+    color: var(--green-brand);
+  }
+
+  body.dark .logo-sep { background: rgba(255,255,255,.15); }
+  body.dark .subtitle  { color: #64748b; }
+
+</style>
+</head>
+<body class="dark">
+<div class="wrap">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo-wrap">
+      <svg height="32" viewBox="0 0 148 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect width="36" height="36" rx="8" fill="#3f4141"/>
+        <text x="18" y="18" font-family="Source Sans 3,sans-serif" font-weight="900" font-size="22" fill="white" text-anchor="middle" dominant-baseline="central">m</text>
+        <text x="46" y="26" font-family="Source Sans 3,sans-serif" font-weight="900" font-size="20" fill="#ffffff">mainsim</text>
+      </svg>
+      <div class="logo-sep"></div>
+      <div class="logo-badge">🔗 Schema Integrazioni</div>
+    </div>
+    <h1>Integrazione tra <em>mainsim CMMS</em>, MES e ERP</h1>
+    <p class="subtitle">Visibilità end-to-end su manutenzione, produzione e gestione aziendale in un unico ecosistema digitale.</p>
+  </header>
+
+  <!-- LEGEND -->
+  <div class="legend">
+    <div class="legend-item legend-clickable" onclick="showInfo('leg_push',this)">
+      <div class="legend-dot" style="background:var(--dark)"></div>CMMS → MES / ERP <span class="leg-hint">push dati</span>
+    </div>
+    <div class="legend-item legend-clickable" onclick="showInfo('leg_pull',this)">
+      <div class="legend-dot" style="background:var(--blue)"></div>MES / ERP → CMMS <span class="leg-hint">feedback</span>
+    </div>
+    <div class="legend-item legend-clickable" onclick="showInfo('leg_bi',this)">
+      <div class="legend-dot" style="background:var(--green-brand)"></div>Bidirezionale / Sincrono
+    </div>
+    <div class="legend-item legend-clickable" onclick="showInfo('leg_field',this)">
+      <div class="legend-dot" style="background:var(--yellow)"></div>Layer campo <span class="leg-hint">IoT / SCADA</span>
+    </div>
+    <div class="legend-tip legend-item">💡 Clicca su qualsiasi elemento per i dettagli</div>
+  </div>
+
+  <!-- DIAGRAM -->
+  <div class="diagram">
+
+    <!-- CMMS -->
+    <div class="system-col">
+      <div class="sys-card cmms">
+        <div class="sys-icon">🔧</div>
+        <div class="sys-name">CMMS / EAM</div>
+        <div class="sys-title">Mainsim</div>
+        <div class="sys-desc">Manutenzione impianti, asset management, ordini di lavoro, KPI</div>
+      </div>
+      <div class="data-col">
+        <div class="section-label">Dati in uscita → MES</div>
+        <div class="data-item" onclick="showInfo('odl',this)">
+          <div class="data-dot dot-dark"></div>
+          <div class="data-text">
+            <div class="data-title">Ordini di Lavoro aperti</div>
+            <div class="data-sub"><span class="tag-pill">tipo</span><span class="tag-pill">priorità</span><span class="tag-pill">asset ID</span><span class="tag-pill">ETA</span></div>
+          </div>
+          <span class="expand-hint">Dettagli →</span>
+        </div>
+        <div class="data-item" onclick="showInfo('fermo',this)">
+          <div class="data-dot dot-dark"></div>
+          <div class="data-text">
+            <div class="data-title">Fermi pianificati</div>
+            <div class="data-sub"><span class="tag-pill">finestre manutenzione preventiva</span></div>
+          </div>
+          <span class="expand-hint">Dettagli →</span>
+        </div>
+        <div class="data-item" onclick="showInfo('stato_asset',this)">
+          <div class="data-dot dot-dark"></div>
+          <div class="data-text">
+            <div class="data-title">Stato Asset</div>
+            <div class="data-sub"><span class="tag-pill">operativo</span><span class="tag-pill">in manutenzione</span><span class="tag-pill">guasto</span></div>
+          </div>
+          <span class="expand-hint">Dettagli →</span>
+        </div>
+        <div class="section-label">Dati in uscita → ERP</div>
+        <div class="data-item" onclick="showInfo('costi',this)">
+          <div class="data-dot dot-green"></div>
+          <div class="data-text">
+            <div class="data-title">Costi di manutenzione</div>
+            <div class="data-sub"><span class="tag-pill">manodopera</span><span class="tag-pill">materiali</span><span class="tag-pill">terzisti</span></div>
+          </div>
+          <span class="expand-hint">Dettagli →</span>
+        </div>
+        <div class="data-item" onclick="showInfo('rda',this)">
+          <div class="data-dot dot-green"></div>
+          <div class="data-text">
+            <div class="data-title">Richieste di Acquisto</div>
+            <div class="data-sub"><span class="tag-pill">ricambi</span><span class="tag-pill">consumabili</span><span class="tag-pill">appalti</span></div>
+          </div>
+          <span class="expand-hint">Dettagli →</span>
+        </div>
+        <div class="data-item" onclick="showInfo('consumi',this)">
+          <div class="data-dot dot-green"></div>
+          <div class="data-text">
+            <div class="data-title">Consumi magazzino</div>
+            <div class="data-sub"><span class="tag-pill">scarichi</span><span class="tag-pill">movimentazioni</span><span class="tag-pill">giacenze</span></div>
+          </div>
+          <span class="expand-hint">Dettagli →</span>
+        </div>
+        <div class="section-label">KPI · Reporting</div>
+        <div class="data-item" onclick="showInfo('kpi',this)">
+          <div class="data-dot dot-purple"></div>
+          <div class="data-text">
+            <div class="data-title">MTBF · MTTR · OEE</div>
+            <div class="data-sub"><span class="tag-pill">dashboard</span><span class="tag-pill">report</span><span class="tag-pill">analisi guasti</span></div>
+          </div>
+          <span class="expand-hint">Dettagli →</span>
+        </div>
+        <div class="data-item" onclick="showInfo('compliance',this)">
+          <div class="data-dot dot-cyan"></div>
+          <div class="data-text">
+            <div class="data-title">Compliance &amp; Storico</div>
+            <div class="data-sub"><span class="tag-pill">tracciabilità</span><span class="tag-pill">audit</span><span class="tag-pill">certificazioni</span></div>
+          </div>
+          <span class="expand-hint">Dettagli →</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ARROWS 1 -->
+    <div class="arrow-col">
+      <div class="flow-group">
+        <div class="flow-label">Stato asset &amp; fermi</div>
+        <div class="arrow-pill">
+          <div class="arrow-tag tag-dark">→ push</div>
+          <div class="arrow-line down"></div>
+        </div>
+      </div>
+      <div class="flow-group">
+        <div class="flow-label">Ore prod. &amp; guasti</div>
+        <div class="arrow-pill">
+          <div class="arrow-tag tag-blue">← pull</div>
+          <div class="arrow-line up"></div>
+        </div>
+      </div>
+      <div class="flow-group">
+        <div class="flow-label">OdL ↔ costi</div>
+        <div class="arrow-pill">
+          <div class="arrow-tag tag-orange">⇄ sync</div>
+          <div class="arrow-line bi"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MES -->
+    <div class="system-col">
+      <div class="sys-card mes">
+        <div class="sys-icon">🏭</div>
+        <div class="sys-name">MES</div>
+        <div class="sys-title">Manufacturing Execution System</div>
+        <div class="sys-desc">Schedulazione produzione, tracciabilità, OEE, qualità</div>
+      </div>
+      <div class="data-col">
+        <div class="section-label">Dati in uscita → CMMS</div>
+        <div class="data-item" onclick="showInfo('ore_macchina',this)">
+          <div class="data-dot dot-blue"></div>
+          <div class="data-text">
+            <div class="data-title">Ore macchina / cicli</div>
+            <div class="data-sub"><span class="tag-pill">trigger manutenzione su utilizzo</span></div>
+          </div>
+          <span class="expand-hint">Dettagli →</span>
+        </div>
+        <div class="data-item" onclick="showInfo('guasto_linea',this)">
+          <div class="data-dot dot-red"></div>
+          <div class="data-text">
+            <div class="data-title">Segnalazione guasto linea</div>
+            <div class="data-sub"><span class="tag-pill">apertura automatica OdL correttivo</span></div>
+          </div>
+          <span class="expand-hint">Dettagli →</span>
+        </div>
+        <div class="data-item" onclick="showInfo('avanzamento',this)">
+          <div class="data-dot dot-blue"></div>
+          <div class="data-text">
+            <div class="data-title">Avanzamento produzione</div>
+            <div class="data-sub"><span class="tag-pill">lotti</span><span class="tag-pill">turni</span><span class="tag-pill">disponibilità impianto</span></div>
+          </div>
+          <span class="expand-hint">Dettagli →</span>
+        </div>
+        <div class="section-label">Dati in uscita → ERP</div>
+        <div class="data-item" onclick="showInfo('bom',this)">
+          <div class="data-dot dot-green"></div>
+          <div class="data-text">
+            <div class="data-title">Distinte di produzione (BOM)</div>
+            <div class="data-sub"><span class="tag-pill">consumi materiali</span><span class="tag-pill">scarti</span><span class="tag-pill">rese</span></div>
+          </div>
+          <span class="expand-hint">Dettagli →</span>
+        </div>
+        <div class="data-item" onclick="showInfo('oee_report',this)">
+          <div class="data-dot dot-blue"></div>
+          <div class="data-text">
+            <div class="data-title">OEE e performance linea</div>
+            <div class="data-sub"><span class="tag-pill">disponibilità</span><span class="tag-pill">performance</span><span class="tag-pill">qualità</span></div>
+          </div>
+          <span class="expand-hint">Dettagli →</span>
+        </div>
+        <div class="section-label">Ricezione da ERP</div>
+        <div class="data-item" onclick="showInfo('piano_prod',this)">
+          <div class="data-dot dot-green"></div>
+          <div class="data-text">
+            <div class="data-title">Piano di produzione</div>
+            <div class="data-sub"><span class="tag-pill">ordini</span><span class="tag-pill">quantità</span><span class="tag-pill">date di consegna</span></div>
+          </div>
+          <span class="expand-hint">Dettagli →</span>
+        </div>
+        <div class="data-item" onclick="showInfo('mat_disp',this)">
+          <div class="data-dot dot-green"></div>
+          <div class="data-text">
+            <div class="data-title">Disponibilità materiali</div>
+            <div class="data-sub"><span class="tag-pill">conferma stock e approvvigionamento</span></div>
+          </div>
+          <span class="expand-hint">Dettagli →</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ARROWS 2 -->
+    <div class="arrow-col">
+      <div class="flow-group">
+        <div class="flow-label">Piano prod. &amp; ordini</div>
+        <div class="arrow-pill">
+          <div class="arrow-tag tag-orange">← ERP</div>
+          <div class="arrow-line up"></div>
+        </div>
+      </div>
+      <div class="flow-group">
+        <div class="flow-label">OEE · BOM · avanz.</div>
+        <div class="arrow-pill">
+          <div class="arrow-tag tag-blue">→ push</div>
+          <div class="arrow-line down"></div>
+        </div>
+      </div>
+      <div class="flow-group">
+        <div class="flow-label">Ordini &amp; disponib.</div>
+        <div class="arrow-pill">
+          <div class="arrow-tag tag-orange">⇄ sync</div>
+          <div class="arrow-line bi"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ERP -->
+    <div class="system-col">
+      <div class="sys-card erp">
+        <div class="sys-icon">📊</div>
+        <div class="sys-name">ERP</div>
+        <div class="sys-title">Enterprise Resource Planning</div>
+        <div class="sys-desc">Acquisti, finanza, HR, logistica, magazzino, contabilità</div>
+      </div>
+      <div class="data-col">
+        <div class="section-label">Dati in uscita → CMMS</div>
+        <div class="data-item" onclick="showInfo('anagrafica',this)">
+          <div class="data-dot dot-green"></div>
+          <div class="data-text">
+            <div class="data-title">Anagrafica fornitori</div>
+            <div class="data-sub"><span class="tag-pill">terzisti manutenzione</span><span class="tag-pill">SLA</span><span class="tag-pill">contratti</span></div>
+          </div>
+          <span class="expand-hint">Dettagli →</span>
+        </div>
+        <div class="data-item" onclick="showInfo('stock_erp',this)">
+          <div class="data-dot dot-green"></div>
+          <div class="data-text">
+            <div class="data-title">Stock ricambi aggiornato</div>
+            <div class="data-sub"><span class="tag-pill">giacenze ERP → CMMS</span></div>
+          </div>
+          <span class="expand-hint">Dettagli →</span>
+        </div>
+        <div class="data-item" onclick="showInfo('budget',this)">
+          <div class="data-dot dot-green"></div>
+          <div class="data-text">
+            <div class="data-title">Budget manutenzione</div>
+            <div class="data-sub"><span class="tag-pill">centri di costo</span><span class="tag-pill">commesse</span><span class="tag-pill">capitoli</span></div>
+          </div>
+          <span class="expand-hint">Dettagli →</span>
+        </div>
+        <div class="section-label">Dati in uscita → MES</div>
+        <div class="data-item" onclick="showInfo('ordini_prod',this)">
+          <div class="data-dot dot-blue"></div>
+          <div class="data-text">
+            <div class="data-title">Ordini di produzione</div>
+            <div class="data-sub"><span class="tag-pill">scheduling</span><span class="tag-pill">lotti</span><span class="tag-pill">quantità</span><span class="tag-pill">codici</span></div>
+          </div>
+          <span class="expand-hint">Dettagli →</span>
+        </div>
+        <div class="data-item" onclick="showInfo('approv',this)">
+          <div class="data-dot dot-blue"></div>
+          <div class="data-text">
+            <div class="data-title">Approvvigionamento materiali</div>
+            <div class="data-sub"><span class="tag-pill">ordini fornitori</span><span class="tag-pill">date arrivo</span></div>
+          </div>
+          <span class="expand-hint">Dettagli →</span>
+        </div>
+        <div class="section-label">Gestione trasversale</div>
+        <div class="data-item" onclick="showInfo('hr',this)">
+          <div class="data-dot dot-cyan"></div>
+          <div class="data-text">
+            <div class="data-title">Gestione HR &amp; presenze</div>
+            <div class="data-sub"><span class="tag-pill">tecnici</span><span class="tag-pill">turni</span><span class="tag-pill">ore lavorate</span></div>
+          </div>
+          <span class="expand-hint">Dettagli →</span>
+        </div>
+        <div class="data-item" onclick="showInfo('contabilita',this)">
+          <div class="data-dot dot-purple"></div>
+          <div class="data-text">
+            <div class="data-title">Contabilità generale</div>
+            <div class="data-sub"><span class="tag-pill">fatture</span><span class="tag-pill">cespiti</span><span class="tag-pill">ammortamenti asset</span></div>
+          </div>
+          <span class="expand-hint">Dettagli →</span>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /diagram -->
+
+  <!-- FIELD LAYER -->
+  <div class="bottom-layer">
+    <div class="layer-header">
+      <div class="layer-badge">Livello Campo — Layer 1/2</div>
+      <div class="layer-title">Sistemi di campo che alimentano CMMS e MES</div>
+    </div>
+    <div class="field-grid">
+      <div class="field-card"><div class="field-icon">📡</div><div class="field-name">SCADA / DCS</div><div class="field-desc">Parametri operativi real-time. Trigger automatici OdL al superamento soglie critiche.</div></div>
+      <div class="field-card"><div class="field-icon">🌡️</div><div class="field-name">Sensori IoT</div><div class="field-desc">Temperatura, vibrazione, pressione, portata. Alimentano la manutenzione predittiva.</div></div>
+      <div class="field-card"><div class="field-icon">⏱️</div><div class="field-name">Contatori utilizzo</div><div class="field-desc">Ore macchina, cicli, kWh. Trigger manutenzione preventiva basata sull'utilizzo reale.</div></div>
+      <div class="field-card"><div class="field-icon">🤖</div><div class="field-name">PLC / Robot</div><div class="field-desc">Storico allarmi, anomalie, dati di processo. Fonte primaria per analisi guasti.</div></div>
+      <div class="field-card"><div class="field-icon">📷</div><div class="field-name">Computer Vision</div><div class="field-desc">Rilevamento anomalie visive su linea. Integrazione con OdL qualità e manutenzione.</div></div>
+      <div class="field-card"><div class="field-icon">🏗️</div><div class="field-name">BIM / Gemello Digitale</div><div class="field-desc">Modello 3D degli asset. Navigazione visuale per apertura OdL e storico manutenzioni.</div></div>
+    </div>
+  </div>
+
+  <!-- CTA -->
+  <div class="cta-section">
+    <div class="cta-left">
+      <div class="cta-eyebrow">🚀 Mainsim CMMS &amp; EAM</div>
+      <div class="cta-title">Porta questa integrazione<br>nel tuo impianto</div>
+      <p class="cta-desc">Mainsim è la piattaforma CMMS e EAM che connette manutenzione, produzione e gestione aziendale in un unico ecosistema digitale. Scopri come funziona o parlane con i nostri esperti.</p>
+    </div>
+    <div class="cta-buttons">
+      <a class="cta-btn cta-btn-primary" href="https://www.mainsim.com/richiesta-demo/" target="_blank" rel="noopener">
+        Richiedi una Demo gratuita <span class="btn-arrow">→</span>
+      </a>
+      <a class="cta-btn cta-btn-secondary" href="https://www.mainsim.com" target="_blank" rel="noopener">
+        Scopri Mainsim <span class="btn-arrow">→</span>
+      </a>
+    </div>
+  </div>
+
+</div><!-- /wrap -->
+
+<!-- INFO PANEL -->
+<div class="info-panel" id="infoPanel">
+  <button class="info-close" onclick="closeInfo()">✕</button>
+  <div class="info-tag" id="infoTag"></div>
+  <div class="info-title" id="infoTitle"></div>
+  <div class="info-body" id="infoBody"></div>
+</div>
+
+<script>
+const details = {
+  leg_push: { tag:"Legenda", title:"CMMS → MES / ERP: push dati", body:"Il CMMS invia attivamente dati verso MES ed ERP: ordini di lavoro aperti, fermi pianificati, stato degli asset, costi consuntivati, richieste di acquisto e movimentazioni di magazzino. Il flusso è prevalentemente unidirezionale in uscita, spesso in tempo reale o tramite sincronizzazione periodica." },
+  leg_pull: { tag:"Legenda", title:"MES / ERP → CMMS: feedback", body:"MES ed ERP restituiscono dati al CMMS: ore macchina e cicli di utilizzo (per attivare manutenzioni preventive), segnalazioni di guasto linea, giacenze ricambi aggiornate, anagrafica fornitori e budget di manutenzione. Questo flusso trasforma il CMMS da sistema isolato a nodo integrato nell'ecosistema digitale dell'impianto." },
+  leg_bi:   { tag:"Legenda", title:"Bidirezionale / Sincrono", body:"Flussi in cui i due sistemi si scambiano dati in modo continuo e reciproco: ad esempio la sincronizzazione ordini di lavoro ↔ costi tra CMMS ed ERP, o la condivisione disponibilità asset ↔ schedulazione produzione tra CMMS e MES. La sincronizzazione può avvenire in tempo reale tramite API REST o in modalità batch (XML, EDI, CSV)." },
+  leg_field:{ tag:"Legenda", title:"Layer campo: IoT / SCADA", body:"Il livello fisico degli impianti — sensori IoT, SCADA, PLC, contatori di utilizzo, computer vision e BIM — è la fonte primaria dei dati operativi che alimentano sia il CMMS (trigger manutenzione predittiva) che il MES (parametri di processo e allarmi). Senza l'integrazione con il campo, CMMS e MES operano su dati inseriti manualmente: con l'integrazione, diventano sistemi data-driven in tempo reale." },
+  odl:        { tag:"CMMS → MES", title:"Ordini di Lavoro — condivisione real-time", body:"Quando Mainsim apre un OdL su un asset produttivo, l'informazione viene inviata al MES in tempo reale: asset coinvolto, tipo di intervento, priorità e tempo stimato. Il MES può ripianificare la schedulazione della produzione in automatico, minimizzando l'impatto del fermo." },
+  fermo:      { tag:"CMMS → MES", title:"Finestre di manutenzione preventiva", body:"I piani di manutenzione preventiva di Mainsim vengono pubblicati sul calendario condiviso con il MES. I responsabili di produzione vedono in anticipo le finestre di fermo pianificato e possono schedulare la produzione di conseguenza, anticipando o posticipando i lotti." },
+  stato_asset:{ tag:"CMMS → MES", title:"Stato Asset in tempo reale", body:"Il MES riceve da Mainsim lo stato aggiornato di ogni asset: OPERATIVO, IN MANUTENZIONE, GUASTO, IN ATTESA RICAMBI. Questo permette al sistema di produzione di ricalcolare in tempo reale la capacità produttiva disponibile e aggiornare le date di consegna degli ordini." },
+  costi:      { tag:"CMMS → ERP", title:"Costi di manutenzione verso la contabilità", body:"Al termine di ogni ordine di lavoro, Mainsim consuntiva i costi: ore tecnico (con tariffa), materiali consumati, prestazioni di terzisti. Questi dati vengono trasmessi all'ERP per imputazione sui centri di costo, sulle commesse e per la chiusura delle fatture passive dei fornitori." },
+  rda:        { tag:"CMMS → ERP", title:"Richieste di Acquisto automatiche", body:"Quando un tecnico consuma l'ultimo pezzo di ricambio o crea un OdL che richiede materiali non disponibili, Mainsim genera automaticamente una Richiesta di Acquisto e la invia all'ERP. L'ufficio acquisti riceve la richiesta precompilata con codice articolo, quantità e fornitore preferenziale." },
+  consumi:    { tag:"CMMS → ERP", title:"Movimentazioni magazzino ricambi", body:"Ogni scarico materiale registrato in Mainsim durante un intervento viene sincronizzato con il magazzino ERP. Questo garantisce che le giacenze siano sempre allineate tra i due sistemi, evitando discrepanze inventariali e la doppia registrazione manuale." },
+  kpi:        { tag:"CMMS — Analytics", title:"KPI: MTBF, MTTR, OEE", body:"Mainsim calcola automaticamente i principali KPI di manutenzione: MTBF (tempo medio tra guasti), MTTR (tempo medio di ripristino), disponibilità degli impianti. Questi dati vengono correlati con i dati OEE ricevuti dal MES per offrire una visione integrata della performance produttiva." },
+  compliance: { tag:"CMMS — Compliance", title:"Tracciabilità e storico per audit", body:"Ogni intervento registrato in Mainsim è immutabile e firmato digitalmente. Il sistema mantiene lo storico completo di tutte le attività su ogni asset, con data, tecnico, materiali, causa guasto e risoluzione. Indispensabile per audit ISO, certificazioni e conformità normativa (PED, ATEX, ecc.)." },
+  ore_macchina:{ tag:"MES → CMMS", title:"Ore macchina come trigger manutenzione", body:"Il MES trasmette a Mainsim i contatori di utilizzo reale di ogni asset: ore di funzionamento, numero di cicli, quantità prodotta. Mainsim usa questi dati per attivare automaticamente le manutenzioni preventive basate sull'utilizzo effettivo, invece di semplici scadenze a calendario." },
+  guasto_linea:{ tag:"MES → CMMS", title:"Apertura automatica OdL da guasto linea", body:"Quando il MES registra un fermo macchina non pianificato o un allarme critico, genera automaticamente una segnalazione verso Mainsim che apre un Ordine di Lavoro correttivo con priorità alta. Il team di manutenzione riceve la notifica push in pochi secondi, con tutte le informazioni sull'asset." },
+  avanzamento: { tag:"MES → CMMS", title:"Avanzamento produzione per correlazione dati", body:"I dati di avanzamento produzione (lotti completati, turni, cadenza) vengono inviati al CMMS per correlare i guasti con i regimi produttivi. Mainsim può così identificare se un asset guasta più frequentemente in certi turni, con certi prodotti o a certe cadenze di produzione." },
+  bom:         { tag:"MES → ERP", title:"Distinte di produzione e consumi reali", body:"Il MES comunica all'ERP i consumi reali di materiali per lotto di produzione. Questi dati alimentano la contabilità industriale, permettono il calcolo del costo prodotto e generano automaticamente le necessità di approvvigionamento per i lotti successivi." },
+  oee_report:  { tag:"MES → ERP", title:"OEE e performance verso il controllo di gestione", body:"I dati OEE (Overall Equipment Effectiveness = Disponibilità × Performance × Qualità) calcolati dal MES vengono inviati all'ERP per alimentare i report del controllo di gestione e la misurazione delle performance produttive per Business Unit o stabilimento." },
+  piano_prod:  { tag:"ERP → MES", title:"Piano di produzione — master schedule", body:"L'ERP trasmette al MES il piano di produzione: ordini con quantità, date di inizio/fine, priorità e linee assegnate. Il MES traduce il piano in schedulazione dettagliata per operatore e macchina, tenendo conto della disponibilità degli asset ricevuta dal CMMS." },
+  mat_disp:    { tag:"ERP → MES", title:"Disponibilità materiali confermata", body:"Prima di avviare un lotto di produzione, il MES verifica con l'ERP che tutti i materiali necessari siano disponibili in magazzino. L'ERP restituisce la conferma o segnala eventuali criticità di approvvigionamento, aggiornando di conseguenza la schedulazione." },
+  anagrafica:  { tag:"ERP → CMMS", title:"Anagrafica fornitori e contratti", body:"L'ERP mantiene il registro dei fornitori di servizi di manutenzione (terzisti), con contratti, SLA e tariffe concordate. Mainsim importa queste anagrafiche per assegnare correttamente gli interventi e consuntivare automaticamente i costi sulla base delle tariffe contrattuali." },
+  stock_erp:   { tag:"ERP → CMMS", title:"Giacenze magazzino ricambi sincronizzate", body:"L'ERP è il sistema di record per le giacenze di magazzino. Mainsim sincronizza in tempo reale le disponibilità dei ricambi: quando un tecnico apre un OdL, vede subito se il pezzo è disponibile, in quale ubicazione e in che quantità. Nessun fermo per pezzi 'teoricamente presenti' ma fisicamente esauriti." },
+  budget:      { tag:"ERP → CMMS", title:"Budget di manutenzione per centro di costo", body:"I budget di manutenzione definiti in ERP vengono importati in Mainsim per consentire il controllo budget in tempo reale. Il responsabile di manutenzione vede l'avanzamento della spesa rispetto al budget, reparto per reparto e asset per asset, prima che il preventivo venga superato." },
+  ordini_prod: { tag:"ERP → MES", title:"Ordini di produzione — dettaglio operativo", body:"Gli ordini di produzione creati dall'ERP (da MRP/pianificazione) vengono inviati al MES per l'esecuzione. Il MES li riceve con tutti i dettagli: codice prodotto, quantità, data inizio-fine, linea preferenziale, istruzioni operative e standard qualitativi." },
+  approv:      { tag:"ERP → MES", title:"Approvvigionamento e disponibilità futura", body:"Il MES riceve dall'ERP le date di arrivo previste per i materiali in acquisto, permettendo di pianificare i lotti futuri con maggiore precisione e di anticipare eventuali ritardi nella supply chain che potrebbero impattare la schedulazione." },
+  hr:          { tag:"ERP → CMMS", title:"Gestione HR: tecnici e turni", body:"L'integrazione con il modulo HR dell'ERP permette a Mainsim di conoscere le presenze, le ferie e i turni dei tecnici di manutenzione. Il sistema assegna automaticamente gli OdL ai tecnici disponibili nel turno corretto, evitando assegnazioni a chi è assente o fuori orario." },
+  contabilita: { tag:"ERP — Finance", title:"Ammortamenti e gestione cespiti", body:"Gli asset registrati in Mainsim (con valore, data di acquisto e vita utile prevista) si sincronizzano con il registro cespiti dell'ERP. Questo permette di calcolare gli ammortamenti in modo preciso, pianificare i rinnovi sulla base della vita residua e valutare il costo totale di proprietà (TCO) per ogni asset." }
+};
+
+let activeEl = null;
+
+function showInfo(key, el) {
+  const d = details[key];
+  if (!d) return;
+  if (activeEl) activeEl.classList.remove('active');
+  activeEl = el;
+  el.classList.add('active');
+  document.getElementById('infoTag').textContent = d.tag;
+  document.getElementById('infoTitle').textContent = d.title;
+  document.getElementById('infoBody').textContent = d.body;
+  document.getElementById('infoPanel').classList.add('show');
+}
+
+function closeInfo() {
+  document.getElementById('infoPanel').classList.remove('show');
+  if (activeEl) { activeEl.classList.remove('active'); activeEl = null; }
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeInfo(); });
+
+
+</script>
+</body>
+</html>
